@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>kora — Independent Creative Studio</title>
+
+  <!-- Google Fonts: Inter & Syne / Instrument Serif for editorial contrast -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js (r128) & GSAP (3.12.5) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0b0716;
+      --accent-lavender: #c2b0ed;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b0716;
+      color: #ffffff;
+    }
+
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Kinetic Typography Backdrop for Scene 2 */
+    #kinetic-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 45%, #f7f7f9 0%, #e4e4e9 100%);
+      transition: opacity 0.45s ease;
+    }
+
+    .marquee-track-wrap {
+      position: absolute;
+      left: -15%;
+      width: 130%;
+      transform: rotate(-11deg);
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      top: 4%;
+    }
+
+    .marquee-row {
+      display: flex;
+      white-space: nowrap;
+      will-change: transform;
+      font-weight: 900;
+      font-size: clamp(4.5rem, 11.5vw, 11rem);
+      line-height: 0.92;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+    }
+
+    .marquee-row.solid {
+      color: #0a0a0c;
+    }
+
+    .marquee-row.muted {
+      color: rgba(120, 122, 138, 0.28);
+    }
+
+    @keyframes scrollLeft {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+
+    @keyframes scrollRight {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0%); }
+    }
+
+    .anim-left {
+      animation: scrollLeft 22s linear infinite;
+    }
+
+    .anim-right {
+      animation: scrollRight 26s linear infinite;
+    }
+
+    /* Persistent HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.5rem 2rem;
+    }
+
+    @media (max-width: 640px) {
+      #hud-layer {
+        padding: 1.1rem 1.25rem;
+      }
+    }
+
+    /* Brand Header */
+    .brand-header {
+      text-align: center;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: color 0.5s ease;
+    }
+
+    .brand-logo {
+      font-weight: 800;
+      font-size: 1.55rem;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+
+    .brand-sub {
+      font-size: 0.48rem;
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      opacity: 0.72;
+      margin-top: 0.28rem;
+    }
+
+    /* Light-theme HUD adaptation in Scene 2 */
+    body.theme-light .brand-header,
+    body.theme-light .footer-copy {
+      color: #0d0d10;
+    }
+
+    body.theme-light .nav-dot {
+      background-color: rgba(15, 15, 20, 0.25);
+    }
+
+    body.theme-light .nav-dot.active {
+      background-color: #0d0d10;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Explore Circle CTA in Scene 1 */
+    #explore-btn-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 13%;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: auto;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .explore-circle {
+      width: 84px;
+      height: 84px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, background 0.3s ease;
+    }
+
+    .explore-circle::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 1px solid rgba(194, 176, 237, 0.18);
+      transition: transform 0.4s ease, opacity 0.4s ease;
+    }
+
+    .explore-circle:hover {
+      transform: scale(1.08);
+      border-color: rgba(255, 255, 255, 0.75);
+      background: rgba(194, 176, 237, 0.14);
+    }
+
+    .explore-circle:hover::after {
+      transform: scale(1.12);
+      opacity: 0.6;
+    }
+
+    /* Center-Bottom Caption Pill (Scenes 2 & 3) */
+    #caption-pill-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 8.5%;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .caption-pill {
+      background: rgba(10, 10, 12, 0.92);
+      color: #f4f4f6;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 0.52rem 1.15rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Bottom Bar: Dots & Copyright */
+    .hud-bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .nav-dots {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      pointer-events: auto;
+    }
+
+    .nav-dot-btn {
+      padding: 6px;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.28);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-dot-btn:hover .nav-dot {
+      background-color: rgba(255, 255, 255, 0.65);
+      transform: scale(1.25);
+    }
+
+    .nav-dot-btn.active .nav-dot {
+      width: 7px;
+      height: 7px;
+      background-color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
+    }
+
+    .footer-copy {
+      font-size: 0.56rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.42);
+      transition: color 0.5s ease;
+    }
+
+    /* Scene 3 Hover Project Badge */
+    #project-tooltip {
+      position: fixed;
+      top: 16%;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 24;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      background: rgba(12, 12, 16, 0.82);
+      border: 1px solid rgba(255, 45, 149, 0.45);
+      padding: 0.45rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fff;
+      backdrop-filter: blur(8px);
+    }
+
+    #project-tooltip.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Scene 4 Contact Editorial Overlay */
+    #contact-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 8vw;
+      transition: opacity 0.55s ease;
+    }
+
+    #contact-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .contact-panel {
+      width: 100%;
+      max-width: 440px;
+      user-select: text;
+    }
+
+    .contact-eyebrow {
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.48);
+      margin-bottom: 0.85rem;
+    }
+
+    .contact-title {
+      font-size: clamp(2.35rem, 4.4vw, 3.65rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      color: #ffffff;
+      margin-bottom: 2.25rem;
+    }
+
+    .contact-title .serif-italic {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: 1.12em;
+      color: rgba(215, 210, 232, 0.68);
+      letter-spacing: -0.01em;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.56rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 0.35rem;
+    }
+
+    .form-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 0.45rem 0 0.65rem 0;
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      user-select: text;
+      transition: border-color 0.3s ease;
+    }
+
+    .form-input::placeholder {
+      color: rgba(255, 255, 255, 0.24);
+    }
+
+    .form-input:focus {
+      border-bottom-color: #c2b0ed;
+    }
+
+    .send-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: #c5b4ec;
+      color: #0e0a1a;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.85rem 1.55rem;
+      border-radius: 9999px;
+      border: none;
+      cursor: pointer;
+      margin-top: 1.75rem;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .send-pill-btn:hover {
+      background: #d6c8f7;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(197, 180, 236, 0.28);
+    }
+
+    .send-pill-btn svg {
+      transition: transform 0.3s ease;
+    }
+
+    .send-pill-btn:hover svg {
+      transform: translate(2px, -2px);
+    }
+
+    /* Scene Transition Vertical Scanline Wipe Overlay */
+    #scanline-wipe {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(90deg, transparent 49.4%, rgba(140, 220, 255, 0.85) 50%, transparent 50.6%);
+    }
+
+    @media (max-width: 768px) {
+      #contact-overlay {
+        align-items: flex-start;
+        padding-top: 15vh;
+        padding-left: 6vw;
+        padding-right: 6vw;
+      }
+      .contact-title {
+        margin-bottom: 1.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Scene 2 Kinetic Typography Layer -->
+  <div id="kinetic-bg" aria-hidden="true">
+    <div class="marquee-track-wrap">
+      <div class="marquee-row solid anim-left">
+        <span>DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp;</span>
+      </div>
+      <div class="marquee-row muted anim-right">
+        <span>BRAND / DIGITAL &nbsp; BRAND / DIGITAL &nbsp; BRAND / DIGITAL &nbsp; BRAND / DIGITAL &nbsp;</span>
+      </div>
+      <div class="marquee-row solid anim-left">
+        <span>KORA / BRAND EXPERIENCE &nbsp; KORA / BRAND EXPERIENCE &nbsp; KORA / BRAND EXPERIENCE &nbsp;</span>
+      </div>
+      <div class="marquee-row muted anim-right">
+        <span>CREATIVE STUDIO / 2026 &nbsp; CREATIVE STUDIO / 2026 &nbsp; CREATIVE STUDIO / 2026 &nbsp;</span>
+      </div>
+      <div class="marquee-row solid anim-left">
+        <span>DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp; DIGITAL / DESIGN &nbsp;</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main 3D WebGL Viewport -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Vertical Scanline Transition Effect -->
+  <div id="scanline-wipe"></div>
+
+  <!-- Scene 3 Interactive Slab Tooltip -->
+  <div id="project-tooltip">SELECTED CASE — DIGITAL DESIGN</div>
+
+  <!-- Scene 1 Circular Explore Trigger -->
+  <div id="explore-btn-wrap">
+    <button id="explore-btn" class="explore-circle" aria-label="Explore Kora Studio">
+      EXPLORE
+    </button>
+  </div>
+
+  <!-- Scene 2 & 3 Center-Bottom Caption Pill -->
+  <div id="caption-pill-wrap">
+    <div id="caption-pill" class="caption-pill">Digital experiences that move people.</div>
+  </div>
+
+  <!-- Scene 4 Contact Form Overlay -->
+  <section id="contact-overlay" aria-label="Contact Kora Studio">
+    <div class="contact-panel">
+      <div class="contact-eyebrow">CONTACT / KORA</div>
+      <h1 class="contact-title">
+        Let’s make<br />
+        <span class="serif-italic">something rare.</span>
+      </h1>
+
+      <form id="kora-contact-form" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
+          <div>
+            <label class="form-label" for="input-name">NAME</label>
+            <input id="input-name" type="text" class="form-input" placeholder="Your name" required />
+          </div>
+          <div>
+            <label class="form-label" for="input-email">EMAIL</label>
+            <input id="input-email" type="email" class="form-input" placeholder="you@company.com" required />
+          </div>
+        </div>
+
+        <div>
+          <label class="form-label" for="input-project">PROJECT</label>
+          <input id="input-project" type="text" class="form-input" placeholder="Tell us what you're building" required />
+        </div>
+
+        <button type="submit" id="send-btn" class="send-pill-btn">
+          <span id="send-btn-text">Send message</span>
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2.5 11.5L11.5 2.5M11.5 2.5H4.5M11.5 2.5V9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <p id="form-feedback" class="mt-3 text-xs tracking-wide text-purple-200 opacity-0 transition-opacity duration-300">
+          Message received. Our creative directors will respond within 24 hours.
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Persistent Global HUD -->
+  <header id="hud-layer">
+    <div class="flex justify-center">
+      <div id="brand-home-btn" class="brand-header" role="button" tabindex="0" aria-label="Return to Scene 1">
+        <div class="brand-logo">kora</div>
+        <div class="brand-sub">INDEPENDENT CREATIVE STUDIO</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-bar">
+      <nav class="nav-dots" aria-label="Scene pagination">
+        <button class="nav-dot-btn active" data-scene="0" aria-label="Scene 1: Studio Hero">
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-dot-btn" data-scene="1" aria-label="Scene 2: Prismatic Identity">
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-dot-btn" data-scene="2" aria-label="Scene 3: Selected Work">
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-dot-btn" data-scene="3" aria-label="Scene 4: Contact">
+          <span class="nav-dot"></span>
+        </button>
+      </nav>
+
+      <div class="footer-copy">
+        © KORA 2026. INDEPENDENT MINDS. DISTINCTIVE WORK.
+      </div>
+    </div>
+  </header>
+
+  <script>
+    /**
+     * KORA — INDEPENDENT CREATIVE STUDIO
+     * Complete 4-Stage Interactive Three.js + GSAP Experience
+     */
+    (function () {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // 1. STATE & SCENE CONFIGURATION
+      // -----------------------------------------------------------------------
+      const state = {
+        currentScene: 0,
+        isTransitioning: false,
+        mouse: new THREE.Vector2(0, 0),
+        targetMouse: new THREE.Vector2(0, 0),
+        clock: new THREE.Clock(),
+        hoveredCard: null,
+        blobMorphFactor: 0, // 0 = mascot, 1 = iridescent soap bubble blob
+        lastWheelTime: 0
+      };
+
+      const SCENES_META = [
+        { id: 0, theme: 'dark', caption: null },
+        { id: 1, theme: 'light', caption: 'Digital experiences that move people.' },
+        { id: 2, theme: 'dark', caption: 'Selected work. Built to leave an impression.' },
+        { id: 3, theme: 'dark', caption: null }
+      ];
+
+      // -----------------------------------------------------------------------
+      // 2. RENDERER, SCENE, CAMERA & LIGHTING SETUP
+      // -----------------------------------------------------------------------
+      const canvas = document.getElementById('webgl-canvas');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#110a22');
+      scene.fog = new THREE.FogExp2('#110a22', 0.028);
+
+      const camera = new THREE.PerspectiveCamera(
+        42,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        120
+      );
+      camera.position.set(0, 0.35, 9.5);
+
+      // Lighting Rig
+      const ambientLight = new THREE.AmbientLight('#8f7cc4', 0.75);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight('#ffffff', 1.45);
+      keyLight.position.set(5, 7, 8);
+      scene.add(keyLight);
+
+      const rimLightLeft = new THREE.PointLight('#9e7bff', 2.2, 22);
+      rimLightLeft.position.set(-6, 3, -3);
+      scene.add(rimLightLeft);
+
+      const rimLightRight = new THREE.PointLight('#6ce5e8', 1.6, 22);
+      rimLightRight.position.set(6, -1, 4);
+      scene.add(rimLightRight);
+
+      // -----------------------------------------------------------------------
+      // 3. PROCEDURAL TEXTURES & ENVIRONMENT MAPS (ZERO EXTERNAL DEPENDENCIES)
+      // -----------------------------------------------------------------------
+      function createPrismaticEnvMap() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        // Base bright studio reflection
+        const baseGrad = ctx.createLinearGradient(0, 0, 512, 256);
+        baseGrad.addColorStop(0, '#f4f5f8');
+        baseGrad.addColorStop(0.25, '#d7e3fc');
+        baseGrad.addColorStop(0.5, '#ffffff');
+        baseGrad.addColorStop(0.75, '#fde2e4');
+        baseGrad.addColorStop(1, '#e2ece9');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Chromatic spectral dispersion bands
+        const bands = [
+          { x: 60, y: 40, w: 120, h: 180, colors: ['#ff3b30', '#ffcc00', '#34c759', '#007aff', '#af52de'] },
+          { x: 260, y: 20, w: 150, h: 210, colors: ['#00f5d4', '#ff007f', '#fee440', '#3a86ff'] },
+          { x: 400, y: 60, w: 90, h: 140, colors: ['#ff5e00', '#00bbf9', '#9b5de5'] }
+        ];
+
+        bands.forEach(b => {
+          const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+          b.colors.forEach((col, idx) => {
+            g.addColorStop(idx / (b.colors.length - 1), col);
+          });
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = g;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+        });
+
+        // High-contrast studio typography reflections so chrome mascot reflects "KORA / DESIGN"
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#09090d';
+        ctx.font = '900 44px Inter, sans-serif';
+        ctx.fillText('DIGITAL / DESIGN', 24, 110);
+        ctx.fillText('KORA STUDIO', 180, 210);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createIridescentSoapEnvMap() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        // Deep obsidian core with thin-film interference rainbow edges
+        ctx.fillStyle = '#07050f';
+        ctx.fillRect(0, 0, 512, 256);
+
+        const streaks = [
+          { x: 40, y: 30, r: 130, c1: 'rgba(130, 240, 255, 0.9)', c2: 'rgba(190, 90, 255, 0.0)' },
+          { x: 240, y: 200, r: 150, c1: 'rgba(255, 110, 199, 0.85)', c2: 'rgba(255, 210, 90, 0.0)' },
+          { x: 430, y: 70, r: 140, c1: 'rgba(100, 255, 190, 0.85)', c2: 'rgba(90, 120, 255, 0.0)' },
+          { x: 160, y: 120, r: 95, c1: 'rgba(255, 245, 160, 0.7)', c2: 'rgba(0, 0, 0, 0)' }
+        ];
+
+        streaks.forEach(s => {
+          const rg = ctx.createRadialGradient(s.x, s.y, 4, s.x, s.y, s.r);
+          rg.addColorStop(0, s.c1);
+          rg.addColorStop(0.5, 'rgba(155, 110, 255, 0.45)');
+          rg.addColorStop(1, s.c2);
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, 512, 256);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createCrystalDispersionTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 256, 256);
+        grad.addColorStop(0.0, '#ffffff');
+        grad.addColorStop(0.18, '#38bdf8');
+        grad.addColorStop(0.35, '#f43f5e');
+        grad.addColorStop(0.52, '#facc15');
+        grad.addColorStop(0.70, '#22c55e');
+        grad.addColorStop(0.86, '#a855f7');
+        grad.addColorStop(1.0, '#e0f2fe');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Faceted prism triangles
+        for (let i = 0; i < 28; i++) {
+          ctx.beginPath();
+          ctx.moveTo(Math.random() * 256, Math.random() * 256);
+          ctx.lineTo(Math.random() * 256, Math.random() * 256);
+          ctx.lineTo(Math.random() * 256, Math.random() * 256);
+          ctx.closePath();
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(10,10,20,0.18)';
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // Generate procedural textures for extruded 3D letters & Scene 3 gallery cards
+      function createLetterTexture(letter) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 512, 512);
+        ctx.fillStyle = '#f2f1f6';
+        ctx.font = '900 430px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letter, 256, 275);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createGallerySlabTexture(styleType, labelText) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        if (styleType === 'noise') {
+          ctx.fillStyle = '#1b1b1e';
+          ctx.fillRect(0, 0, 512, 512);
+          const imgData = ctx.getImageData(0, 0, 512, 512);
+          for (let i = 0; i < imgData.data.length; i += 4) {
+            const v = Math.random() * 195;
+            imgData.data[i] = v;
+            imgData.data[i + 1] = v;
+            imgData.data[i + 2] = v;
+            imgData.data[i + 3] = 255;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else if (styleType === 'digital-design') {
+          ctx.fillStyle = '#d8d8dc';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#111114';
+          ctx.font = '900 92px Inter, sans-serif';
+          ctx.fillText('DIGITAL', 32, 195);
+          ctx.fillText('DESIGN', 32, 295);
+          ctx.font = '600 22px Inter, sans-serif';
+          ctx.fillStyle = '#555';
+          ctx.fillText('KORA // ARCHIVE 01', 34, 355);
+        } else if (styleType === 'brand-strategy') {
+          ctx.fillStyle = '#dcdce0';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#101012';
+          ctx.font = '900 84px Inter, sans-serif';
+          ctx.fillText('BRAND', 34, 210);
+          ctx.fillText('STRATEGY', 34, 305);
+        } else if (styleType === 'kora-card') {
+          ctx.fillStyle = '#e5e5e8';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#0d0d10';
+          ctx.font = '900 130px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('KORA', 256, 295);
+        } else if (styleType === 'spiral-neon') {
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.save();
+          ctx.translate(256, 256);
+          for (let i = 0; i < 36; i++) {
+            ctx.rotate(0.18);
+            const size = 420 - i * 10;
+            ctx.strokeStyle = i % 2 === 0 ? '#70e000' : '#00f5d4';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(-size / 2, -size / 2, size, size);
+          }
+          ctx.restore();
+        } else if (styleType === 'glitch-bars') {
+          ctx.fillStyle = '#121215';
+          ctx.fillRect(0, 0, 512, 512);
+          const cols = ['#ff2a85', '#00f5d4', '#a855f7', '#e5e5e5', '#22c55e'];
+          for (let y = 0; y < 512; y += 14) {
+            ctx.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+            ctx.globalAlpha = 0.65;
+            ctx.fillRect(Math.random() * 80, y, 360 + Math.random() * 120, 8);
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 32px Inter, sans-serif';
+          ctx.fillText(labelText || 'NEW PERSPECTIVES', 40, 260);
+        } else {
+          ctx.fillStyle = '#dcdce0';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#121215';
+          ctx.font = '900 72px Inter, sans-serif';
+          ctx.fillText('MAKE IT', 42, 215);
+          ctx.fillText('MATTER', 42, 295);
+        }
+
+        // Subtle border frame
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 506, 506);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const prismaticEnvMap = createPrismaticEnvMap();
+      const soapBubbleEnvMap = createIridescentSoapEnvMap();
+      const crystalTexture = createCrystalDispersionTexture();
+
+      // -----------------------------------------------------------------------
+      // 4. HERO 3D MASCOT ("KORA" BUNNY-BLOB CHARACTER)
+      // -----------------------------------------------------------------------
+      const mascotRoot = new THREE.Group();
+      scene.add(mascotRoot);
+
+      // Materials for the 4 stages
+      const mascotMaterials = {
+        lavender: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#b6a2e6'),
+          roughness: 0.34,
+          metalness: 0.06,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.28,
+          sheen: 0.5,
+          sheenColor: new THREE.Color('#efe8ff')
+        }),
+        prismatic: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#ffffff'),
+          roughness: 0.04,
+          metalness: 0.96,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          envMap: prismaticEnvMap,
+          envMapIntensity: 1.85
+        }),
+        obsidian: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#131316'),
+          roughness: 0.42,
+          metalness: 0.18,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.45
+        }),
+        soapBubble: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#120c22'),
+          roughness: 0.06,
+          metalness: 0.88,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          envMap: soapBubbleEnvMap,
+          envMapIntensity: 2.35
+        })
+      };
+
+      const eyeMaterial = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#09090c'),
+        roughness: 0.08,
+        metalness: 0.2,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05
+      });
+
+      // Sculpted Dome/Bell Body via LatheGeometry with smooth flat base bevel
+      const lathePoints = [];
+      const segments = 32;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments; // 0 = bottom center, 1 = top apex
+        let r, y;
+        if (t < 0.18) {
+          // Flat bottom with soft rounded rim
+          const u = t / 0.18;
+          r = Math.sin(u * Math.PI * 0.5) * 1.48;
+          y = -0.82 + (1 - Math.cos(u * Math.PI * 0.5)) * 0.12;
+        } else {
+          // Smooth bell dome curving up to crown
+          const u = (t - 0.18) / 0.82;
+          r = Math.cos(u * Math.PI * 0.5) * 1.48;
+          y = -0.70 + Math.sin(u * Math.PI * 0.5) * 1.82;
+        }
+        lathePoints.push(new THREE.Vector2(Math.max(0.001, r), y));
+      }
+
+      const bodyGeo = new THREE.LatheGeometry(lathePoints, 64);
+      bodyGeo.computeVertexNormals();
+      // Store original vertex positions for Scene 4 organic soap-bubble wobble
+      const bodyOrigPositions = Float32Array.from(bodyGeo.attributes.position.array);
+
+      const mascotBody = new THREE.Mesh(bodyGeo, mascotMaterials.lavender);
+      // Slightly wider X than Z for adorable silhouette
+      mascotBody.scale.set(1.06, 1.0, 0.94);
+      mascotRoot.add(mascotBody);
+
+      // Two Rounded Capsule Bunny Ears
+      function createEarMesh() {
+        const earGeo = new THREE.CylinderGeometry(0.24, 0.28, 1.05, 32, 12);
+        // Round top and bottom caps smoothly
+        const pos = earGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          if (y > 0.35) {
+            const f = (y - 0.35) / 0.175;
+            const scale = Math.cos(Math.min(1, f) * Math.PI * 0.48);
+            pos.setX(i, x * scale);
+            pos.setZ(i, z * scale);
+          }
+        }
+        earGeo.computeVertexNormals();
+        return new THREE.Mesh(earGeo, mascotMaterials.lavender);
+      }
+
+      const earLeft = createEarMesh();
+      earLeft.position.set(-0.28, 1.25, -0.05);
+      earLeft.rotation.set(0.22, 0.05, 0.24);
+      mascotRoot.add(earLeft);
+
+      const earRight = createEarMesh();
+      earRight.position.set(0.32, 1.24, -0.08);
+      earRight.rotation.set(0.26, -0.08, -0.34);
+      mascotRoot.add(earRight);
+
+      // Two Glossy Dark Vertical Oval Eyes
+      const eyeGeo = new THREE.SphereGeometry(0.19, 28, 28);
+      eyeGeo.scale(0.76, 1.48, 0.55);
+
+      const eyeLeft = new THREE.Mesh(eyeGeo, eyeMaterial);
+      eyeLeft.position.set(-0.42, -0.02, 1.32);
+      eyeLeft.rotation.y = -0.22;
+      mascotRoot.add(eyeLeft);
+
+      const eyeRight = new THREE.Mesh(eyeGeo, eyeMaterial);
+      eyeRight.position.set(0.16, -0.02, 1.37);
+      eyeRight.rotation.y = 0.08;
+      mascotRoot.add(eyeRight);
+
+      // Two Cute Floating Stubby Feet Beneath Flat Base
+      const footGeo = new THREE.SphereGeometry(0.24, 24, 24);
+      footGeo.scale(0.88, 1.28, 0.92);
+
+      const footLeft = new THREE.Mesh(footGeo, mascotMaterials.lavender);
+      footLeft.position.set(-0.34, -1.18, 0.18);
+      footLeft.rotation.z = 0.08;
+      mascotRoot.add(footLeft);
+
+      const footRight = new THREE.Mesh(footGeo, mascotMaterials.lavender);
+      footRight.position.set(0.26, -1.18, 0.18);
+      footRight.rotation.z = -0.08;
+      mascotRoot.add(footRight);
+
+      // Soft Floor Shadow Disc for Scene 4 Blob
+      const shadowCanvas = document.createElement('canvas');
+      shadowCanvas.width = 128;
+      shadowCanvas.height = 128;
+      const sCtx = shadowCanvas.getContext('2d');
+      const sGrad = sCtx.createRadialGradient(64, 64, 4, 64, 64, 60);
+      sGrad.addColorStop(0, 'rgba(130, 110, 195, 0.38)');
+      sGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      sCtx.fillStyle = sGrad;
+      sCtx.fillRect(0, 0, 128, 128);
+      const blobShadowTex = new THREE.CanvasTexture(shadowCanvas);
+
+      const blobShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 1.2),
+        new THREE.MeshBasicMaterial({ map: blobShadowTex, transparent: true, opacity: 0, depthWrite: false })
+      );
+      blobShadow.rotation.x = -Math.PI / 2;
+      blobShadow.position.set(2.35, -1.75, 0);
+      scene.add(blobShadow);
+
+      function setMascotMaterial(mat) {
+        mascotBody.material = mat;
+        earLeft.material = mat;
+        earRight.material = mat;
+        footLeft.material = mat;
+        footRight.material = mat;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. SCENE 1 ENVIRONMENT: NEON PURPLE FLOOR GRID, "K O R A" 3D LETTERS & PROPS
+      // -----------------------------------------------------------------------
+      const scene1Group = new THREE.Group();
+      scene.add(scene1Group);
+
+      // Perspective Neon Purple Grid Floor
+      const gridHelper = new THREE.GridHelper(48, 44, '#5a3d9c', '#2c1c54');
+      gridHelper.position.set(0, -2.35, -2);
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.65;
+      scene1Group.add(gridHelper);
+
+      // Bold 3D Extruded-Style Letter Blocks ("K", "O" on Left; "R", "A" on Right)
+      function create3DLetterBlock(char, x, y, z, rotY, rotZ, scale) {
+        const group = new THREE.Group();
+        const tex = createLetterTexture(char);
+        const layers = 7;
+        for (let i = 0; i < layers; i++) {
+          const isFront = i === layers - 1;
+          const mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            transparent: true,
+            alphaTest: 0.4,
+            color: isFront ? '#f5f4f8' : '#b7b3c7',
+            roughness: 0.45,
+            metalness: 0.08
+          });
+          const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), mat);
+          plane.position.z = (i - layers / 2) * 0.045;
+          group.add(plane);
+        }
+        group.position.set(x, y, z);
+        group.rotation.set(0, rotY, rotZ);
+        group.scale.setScalar(scale);
+        return group;
+      }
+
+      const letterK = create3DLetterBlock('K', -4.2, 0.85, -1.6, 0.32, 0.14, 1.35);
+      const letterO = create3DLetterBlock('O', -2.65, 1.15, -2.3, 0.24, -0.06, 1.45);
+      const letterR = create3DLetterBlock('R', 2.85, 0.55, -2.1, -0.26, 0.08, 1.4);
+      const letterA = create3DLetterBlock('A', 4.35, 0.15, -1.5, -0.34, -0.15, 1.45);
+      scene1Group.add(letterK, letterO, letterR, letterA);
+
+      // Iridescent Pastel Mint/Lavender Sphere in Lower-Left Foreground
+      const pastelSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.88, 48, 48),
+        new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#b6f0e0'),
+          roughness: 0.22,
+          metalness: 0.1,
+          clearcoat: 0.7,
+          sheen: 0.8,
+          sheenColor: new THREE.Color('#f7aef8')
+        })
+      );
+      pastelSphere.position.set(-3.85, -1.45, 2.3);
+      scene1Group.add(pastelSphere);
+
+      // Dark Glossy Floating Props on Right (Torus Knot + Rounded Cubes)
+      const darkPropMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#191722'),
+        roughness: 0.22,
+        metalness: 0.65,
+        clearcoat: 0.85
+      });
+
+      const darkTorus = new THREE.Mesh(new THREE.TorusKnotGeometry(0.32, 0.11, 64, 16), darkPropMat);
+      darkTorus.position.set(3.65, 1.75, 0.4);
+      scene1Group.add(darkTorus);
+
+      const darkCube1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), darkPropMat);
+      darkCube1.position.set(4.85, -0.45, 1.2);
+      darkCube1.rotation.set(0.5, 0.7, 0.2);
+      scene1Group.add(darkCube1);
+
+      const darkCube2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), darkPropMat);
+      darkCube2.position.set(2.55, 1.25, 1.5);
+      darkCube2.rotation.set(0.8, 0.3, 0.6);
+      scene1Group.add(darkCube2);
+
+      // Intro Transition Burst Shards (Fly outward on load & scene transitions)
+      const shardGroup = new THREE.Group();
+      scene.add(shardGroup);
+      const shardMat = new THREE.MeshPhysicalMaterial({
+        map: crystalTexture,
+        roughness: 0.08,
+        metalness: 0.5,
+        clearcoat: 1.0,
+        side: THREE.DoubleSide
+      });
+
+      const burstShards = [];
+      for (let i = 0; i < 16; i++) {
+        const sGeo = new THREE.OctahedronGeometry(0.65 + Math.random() * 0.7, 0);
+        const mesh = new THREE.Mesh(sGeo, shardMat);
+        const angle = (i / 16) * Math.PI * 2;
+        mesh.userData = {
+          angle,
+          radius: 1.5 + Math.random() * 2.5,
+          rotSpeed: (Math.random() - 0.5) * 0.04
+        };
+        mesh.position.set(Math.cos(angle) * 1.8, Math.sin(angle) * 1.4, 3.8);
+        shardGroup.add(mesh);
+        burstShards.push(mesh);
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. SCENE 2 ENVIRONMENT: PRISMATIC DISPERSION GEMS & GLASS KNOT
+      // -----------------------------------------------------------------------
+      const scene2Group = new THREE.Group();
+      scene2Group.visible = false;
+      scene.add(scene2Group);
+
+      const crystalGemMat = new THREE.MeshPhysicalMaterial({
+        map: crystalTexture,
+        envMap: prismaticEnvMap,
+        envMapIntensity: 1.6,
+        roughness: 0.05,
+        metalness: 0.25,
+        clearcoat: 1.0,
+        flatShading: true
+      });
+
+      const leftPrismGem = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 0), crystalGemMat);
+      leftPrismGem.position.set(-3.35, 1.15, 1.4);
+      scene2Group.add(leftPrismGem);
+
+      const rightGlassKnot = new THREE.Mesh(
+        new THREE.TorusKnotGeometry(0.82, 0.28, 96, 20),
+        new THREE.MeshPhysicalMaterial({
+          color: '#ffffff',
+          envMap: prismaticEnvMap,
+          envMapIntensity: 2.1,
+          roughness: 0.05,
+          metalness: 0.85,
+          clearcoat: 1.0
+        })
+      );
+      rightGlassKnot.position.set(3.75, 0.35, 0.8);
+      scene2Group.add(rightGlassKnot);
+
+      const bottomRightPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.78, 0), crystalGemMat);
+      bottomRightPrism.position.set(2.35, -1.25, 2.2);
+      scene2Group.add(bottomRightPrism);
+
+      const greenAccentShard = new THREE.Mesh(
+        new THREE.ConeGeometry(0.38, 1.15, 4),
+        new THREE.MeshBasicMaterial({ color: '#18e028' })
+      );
+      greenAccentShard.position.set(1.25, 0.95, -0.4);
+      greenAccentShard.rotation.set(0.4, 0.2, -0.8);
+      scene2Group.add(greenAccentShard);
+
+      // -----------------------------------------------------------------------
+      // 7. SCENE 3 ENVIRONMENT: DARK NEON GALLERY, PORTFOLIO SLABS & CABLES
+      // -----------------------------------------------------------------------
+      const scene3Group = new THREE.Group();
+      scene3Group.visible = false;
+      scene.add(scene3Group);
+
+      // Subtle glossy reflective floor plane
+      const darkFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(45, 45),
+        new THREE.MeshStandardMaterial({
+          color: '#070709',
+          roughness: 0.18,
+          metalness: 0.85
+        })
+      );
+      darkFloor.rotation.x = -Math.PI / 2;
+      darkFloor.position.y = -2.25;
+      scene3Group.add(darkFloor);
+
+      // Hanging Vertical Studio Cables
+      const cableMat = new THREE.LineBasicMaterial({ color: '#27272e', transparent: true, opacity: 0.65 });
+      for (let i = 0; i < 18; i++) {
+        const x = (i - 9) * 1.15 + (Math.random() - 0.5) * 0.4;
+        const z = -2.5 - Math.random() * 4.5;
+        const pts = [
+          new THREE.Vector3(x, 6.5, z),
+          new THREE.Vector3(x + Math.sin(i) * 0.25, 1.5, z),
+          new THREE.Vector3(x - Math.cos(i) * 0.2, -2.3, z)
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        scene3Group.add(new THREE.Line(geo, cableMat));
+      }
+
+      // Portfolio Slabs / Monoliths around the Mascot
+      const interactiveSlabs = [];
+      const slabConfigs = [
+        { style: 'digital-design', title: '01 / DIGITAL DESIGN SYSTEM', pos: [-1.15, -1.35, -0.9], rot: [-0.08, 0.18, 0.04], scale: [2.25, 1.6, 0.12] },
+        { style: 'brand-strategy', title: '02 / BRAND STRATEGY & VOICE', pos: [1.35, -0.85, -1.25], rot: [0, -0.25, -0.14], scale: [1.55, 2.35, 0.12] },
+        { style: 'kora-card', title: '03 / KORA FLAGSHIP IDENTITY', pos: [-1.25, 1.15, -2.1], rot: [0.05, 0.14, 0.03], scale: [2.1, 1.25, 0.1] },
+        { style: 'spiral-neon', title: '04 / GENERATIVE MOTION LAB', pos: [0.65, 1.45, -2.45], rot: [0.04, -0.1, -0.05], scale: [1.55, 1.95, 0.1] },
+        { style: 'noise', title: '05 / NEW PERSPECTIVES', pos: [-1.45, 2.05, -2.8], rot: [0.08, 0.15, 0], scale: [1.15, 0.9, 0.08] },
+        { style: 'glitch-bars', title: '06 / CHROMATIC ENGINE', pos: [3.2, -1.05, -1.15], rot: [0, -0.35, 0.04], scale: [1.45, 1.9, 0.12] },
+        { style: 'make-matter', title: '07 / MAKE IT MATTER CAMPAIGN', pos: [2.75, -1.55, 0.25], rot: [-0.05, -0.45, -0.06], scale: [1.05, 0.85, 0.08] },
+        { style: 'noise', title: '08 / MONOCHROME ARCHIVE', pos: [-3.4, -0.95, -1.1], rot: [0, 0.38, -0.04], scale: [1.65, 1.85, 0.12] }
+      ];
+
+      slabConfigs.forEach(cfg => {
+        const tex = createGallerySlabTexture(cfg.style, cfg.title);
+        const mat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.35,
+          metalness: 0.25,
+          emissive: new THREE.Color('#111116'),
+          emissiveIntensity: 0.35
+        });
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+        mesh.position.set(...cfg.pos);
+        mesh.rotation.set(...cfg.rot);
+        mesh.scale.set(...cfg.scale);
+        mesh.userData = {
+          title: cfg.title,
+          baseY: cfg.pos[1],
+          baseRotZ: cfg.rot[2]
+        };
+        scene3Group.add(mesh);
+        interactiveSlabs.push(mesh);
+      });
+
+      // Curved Panoramic 3D Text Ribbon: "EXPERIENCES THAT MAKE A DIFFERENCE"
+      const ribbonCanvas = document.createElement('canvas');
+      ribbonCanvas.width = 2048;
+      ribbonCanvas.height = 128;
+      const rCtx = ribbonCanvas.getContext('2d');
+      rCtx.clearRect(0, 0, 2048, 128);
+      rCtx.fillStyle = '#ffffff';
+      rCtx.font = '800 54px Inter, sans-serif';
+      rCtx.textAlign = 'center';
+      rCtx.fillText('EXPERIENCES THAT MAKE A DIFFERENCE   •   WE CRAFT DIGITAL WORLDS   •', 1024, 82);
+      const ribbonTex = new THREE.CanvasTexture(ribbonCanvas);
+      ribbonTex.wrapS = THREE.RepeatWrapping;
+      ribbonTex.encoding = THREE.sRGBEncoding;
+
+      const textRingGeo = new THREE.CylinderGeometry(4.85, 4.85, 0.55, 64, 1, true, Math.PI * 0.65, Math.PI * 0.7);
+      const textRingMat = new THREE.MeshBasicMaterial({
+        map: ribbonTex,
+        transparent: true,
+        side: THREE.DoubleSide
+      });
+      const textRing = new THREE.Mesh(textRingGeo, textRingMat);
+      textRing.position.set(0, 0.25, 0.2);
+      scene3Group.add(textRing);
+
+      // Glowing Magenta/Pink Neon Wireframe Diamond & White Light Bars
+      const neonPinkMat = new THREE.MeshBasicMaterial({ color: '#ff2a85' });
+      const neonDiamondGroup = new THREE.Group();
+      const diamondGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.45, 1.45, 0.04));
+      const diamondEdges = new THREE.LineSegments(
+        diamondGeo,
+        new THREE.LineBasicMaterial({ color: '#ff2a85', linewidth: 2 })
+      );
+      diamondEdges.rotation.z = Math.PI / 4;
+      neonDiamondGroup.add(diamondEdges);
+
+      // Inner neon glow tube frame
+      const ringNeon = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.02, 4), neonPinkMat);
+      neonDiamondGroup.add(ringNeon);
+      neonDiamondGroup.position.set(-3.1, 0.75, 0.5);
+      scene3Group.add(neonDiamondGroup);
+
+      // Floating Glowing White Tube Light Bars
+      const lightBarGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.55, 16);
+      const lightBarMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+
+      const barLeft = new THREE.Mesh(lightBarGeo, lightBarMat);
+      barLeft.position.set(-2.65, 1.15, 0.9);
+      barLeft.rotation.z = -0.65;
+      scene3Group.add(barLeft);
+
+      const barRight = new THREE.Mesh(lightBarGeo, lightBarMat);
+      barRight.position.set(3.25, 0.85, 0.7);
+      barRight.rotation.z = 0.72;
+      scene3Group.add(barRight);
+
+      // Small floating neon geometric accents
+      const miniNeonShapes = [];
+      const miniGeos = [
+        new THREE.RingGeometry(0.14, 0.18, 3),
+        new THREE.RingGeometry(0.14, 0.18, 6),
+        new THREE.RingGeometry(0.12, 0.16, 24)
+      ];
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(
+          miniGeos[i % miniGeos.length],
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? '#ff2a85' : '#8b5cf6',
+            side: THREE.DoubleSide
+          })
+        );
+        m.position.set(
+          (Math.random() - 0.5) * 8.5,
+          (Math.random() - 0.3) * 4.5,
+          (Math.random() - 0.5) * 3.0
+        );
+        scene3Group.add(m);
+        miniNeonShapes.push(m);
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. TEXT SCRAMBLE DECODE MICRO-ANIMATION
+      // -----------------------------------------------------------------------
+      const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#*';
+      let scrambleTimer = null;
+
+      function scrambleText(el, finalStr) {
+        if (scrambleTimer) clearInterval(scrambleTimer);
+        let frame = 0;
+        const totalFrames = 22;
+        scrambleTimer = setInterval(() => {
+          frame++;
+          const progress = frame / totalFrames;
+          const revealCount = Math.floor(progress * finalStr.length);
+          let out = '';
+          for (let i = 0; i < finalStr.length; i++) {
+            if (finalStr[i] === ' ') {
+              out += ' ';
+            } else if (i < revealCount) {
+              out += finalStr[i];
+            } else {
+              out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+            }
+          }
+          el.textContent = out;
+          if (frame >= totalFrames) {
+            el.textContent = finalStr;
+            clearInterval(scrambleTimer);
+          }
+        }, 28);
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. SCENE NAVIGATION & GSAP TRANSITIONS
+      // -----------------------------------------------------------------------
+      const kineticBg = document.getElementById('kinetic-bg');
+      const exploreWrap = document.getElementById('explore-btn-wrap');
+      const captionWrap = document.getElementById('caption-pill-wrap');
+      const captionPill = document.getElementById('caption-pill');
+      const contactOverlay = document.getElementById('contact-overlay');
+      const scanlineWipe = document.getElementById('scanline-wipe');
+      const navDotBtns = document.querySelectorAll('.nav-dot-btn');
+
+      function playShardBurst() {
+        burstShards.forEach(s => {
+          const a = s.userData.angle;
+          s.position.set(Math.cos(a) * 1.1, Math.sin(a) * 0.9, 4.2);
+          s.scale.setScalar(1.2);
+          gsap.to(s.position, {
+            x: Math.cos(a) * 9.5,
+            y: Math.sin(a) * 7.5,
+            z: 6.5,
+            duration: 1.05,
+            ease: 'power3.out'
+          });
+          gsap.to(s.scale, {
+            x: 0.001,
+            y: 0.001,
+            z: 0.001,
+            duration: 1.0,
+            ease: 'power2.in'
+          });
+        });
+      }
+
+      function goToScene(targetIdx) {
+        if (targetIdx < 0 || targetIdx > 3 || targetIdx === state.currentScene || state.isTransitioning) {
+          return;
+        }
+        state.isTransitioning = true;
+        const prevScene = state.currentScene;
+        state.currentScene = targetIdx;
+
+        // Update pagination dots
+        navDotBtns.forEach((btn, idx) => {
+          btn.classList.toggle('active', idx === targetIdx);
+        });
+
+        // Update theme class for HUD contrast
+        document.body.classList.toggle('theme-light', targetIdx === 1);
+
+        // Toggle HTML Overlays
+        exploreWrap.style.opacity = targetIdx === 0 ? '1' : '0';
+        exploreWrap.style.pointerEvents = targetIdx === 0 ? 'auto' : 'none';
+
+        if (targetIdx === 1 || targetIdx === 2) {
+          captionWrap.style.opacity = '1';
+          scrambleText(captionPill, SCENES_META[targetIdx].caption);
+        } else {
+          captionWrap.style.opacity = '0';
+        }
+
+        contactOverlay.classList.toggle('active', targetIdx === 3);
+
+        // Trigger Shard Burst when entering Scene 1 or 2, or Vertical Scanline Wipe when entering Scene 4
+        if (targetIdx === 3 || prevScene === 3) {
+          gsap.fromTo(
+            scanlineWipe,
+            { opacity: 0.95, scaleX: 0.2 },
+            { opacity: 0, scaleX: 18, duration: 0.65, ease: 'power2.out' }
+          );
+        } else {
+          playShardBurst();
+        }
+
+        // Toggle 3D Environment Groups & Background Color
+        scene1Group.visible = targetIdx === 0;
+        scene2Group.visible = targetIdx === 1;
+        scene3Group.visible = targetIdx === 2;
+        kineticBg.style.opacity = targetIdx === 1 ? '1' : '0';
+
+        if (targetIdx === 0) {
+          scene.background = new THREE.Color('#110a22');
+          scene.fog.color.set('#110a22');
+          scene.fog.density = 0.028;
+          setMascotMaterial(mascotMaterials.lavender);
+        } else if (targetIdx === 1) {
+          // Transparent WebGL background so CSS Kinetic Typography shows through cleanly
+          scene.background = null;
+          scene.fog.density = 0.0;
+          setMascotMaterial(mascotMaterials.prismatic);
+        } else if (targetIdx === 2) {
+          scene.background = new THREE.Color('#050507');
+          scene.fog.color.set('#050507');
+          scene.fog.density = 0.045;
+          setMascotMaterial(mascotMaterials.obsidian);
+        } else if (targetIdx === 3) {
+          scene.background = new THREE.Color('#090612');
+          scene.fog.color.set('#090612');
+          scene.fog.density = 0.03;
+          setMascotMaterial(mascotMaterials.soapBubble);
+        }
+
+        // Animate Mascot Pose, Scale & Morphing to Scene 4 Iridescent Blob
+        const isScene4 = targetIdx === 3;
+        const targetPos = isScene4
+          ? { x: window.innerWidth < 768 ? 0 : 2.35, y: window.innerWidth < 768 ? -1.1 : 0.15, z: 0.4 }
+          : { x: 0, y: targetIdx === 2 ? -0.15 : 0.05, z: 0 };
+
+        const targetScale = isScene4 ? 0.92 : (targetIdx === 2 ? 0.95 : 1.05);
+
+        gsap.to(mascotRoot.position, {
+          x: targetPos.x,
+          y: targetPos.y,
+          z: targetPos.z,
+          duration: 0.9,
+          ease: 'power3.inOut'
+        });
+
+        gsap.to(mascotRoot.scale, {
+          x: targetScale,
+          y: targetScale,
+          z: targetScale,
+          duration: 0.85,
+          ease: 'back.out(1.2)'
+        });
+
+        // Morph Mascot Features (ears, eyes, feet) away in Scene 4 so body becomes pure organic blob
+        const featureScale = isScene4 ? 0.001 : 1;
+        [earLeft, earRight, eyeLeft, eyeRight, footLeft, footRight].forEach(part => {
+          gsap.to(part.scale, {
+            x: part === eyeLeft || part === eyeRight ? featureScale * 0.76 : (part === footLeft || part === footRight ? featureScale * 0.88 : featureScale),
+            y: part === eyeLeft || part === eyeRight ? featureScale * 1.48 : (part === footLeft || part === footRight ? featureScale * 1.28 : featureScale),
+            z: part === eyeLeft || part === eyeRight ? featureScale * 0.55 : (part === footLeft || part === footRight ? featureScale * 0.92 : featureScale),
+            duration: 0.55,
+            ease: 'power2.inOut'
+          });
+        });
+
+        gsap.to(state, {
+          blobMorphFactor: isScene4 ? 1 : 0,
+          duration: 0.85,
+          ease: 'power2.inOut'
+        });
+
+        gsap.to(blobShadow.material, {
+          opacity: isScene4 ? 0.85 : 0,
+          duration: 0.65
+        });
+
+        setTimeout(() => {
+          state.isTransitioning = false;
+        }, 720);
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. EVENT LISTENERS (MOUSE, WHEEL, TOUCH, CLICK, FORM)
+      // -----------------------------------------------------------------------
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const projectTooltip = document.getElementById('project-tooltip');
+
+      window.addEventListener('pointermove', (e) => {
+        state.targetMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        state.targetMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+        // Raycast Scene 3 portfolio slabs on hover
+        if (state.currentScene === 2) {
+          pointerNDC.copy(state.targetMouse);
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(interactiveSlabs);
+          if (hits.length > 0) {
+            const hitMesh = hits[0].object;
+            if (state.hoveredCard !== hitMesh) {
+              state.hoveredCard = hitMesh;
+              projectTooltip.textContent = hitMesh.userData.title;
+              projectTooltip.classList.add('visible');
+              document.body.style.cursor = 'pointer';
+            }
+          } else if (state.hoveredCard) {
+            state.hoveredCard = null;
+            projectTooltip.classList.remove('visible');
+            document.body.style.cursor = 'default';
+          }
+        } else if (state.hoveredCard) {
+          state.hoveredCard = null;
+          projectTooltip.classList.remove('visible');
+          document.body.style.cursor = 'default';
+        }
+      });
+
+      // Wheel navigation between the 4 scenes
+      window.addEventListener('wheel', (e) => {
+        const now = Date.now();
+        if (now - state.lastWheelTime < 850 || state.isTransitioning) return;
+        if (Math.abs(e.deltaY) < 22) return;
+
+        state.lastWheelTime = now;
+        if (e.deltaY > 0) {
+          goToScene(Math.min(3, state.currentScene + 1));
+        } else {
+          goToScene(Math.max(0, state.currentScene - 1));
+        }
+      }, { passive: true });
+
+      // Touch swipe navigation for mobile
+      let touchStartY = 0;
+      window.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (state.isTransitioning) return;
+        const deltaY = touchStartY - e.changedTouches[0].clientY;
+        if (Math.abs(deltaY) > 45) {
+          if (deltaY > 0) goToScene(Math.min(3, state.currentScene + 1));
+          else goToScene(Math.max(0, state.currentScene - 1));
+        }
+      }, { passive: true });
+
+      // Keyboard navigation
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+        if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+          goToScene(Math.min(3, state.currentScene + 1));
+        } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+          goToScene(Math.max(0, state.currentScene - 1));
+        }
+      });
+
+      // UI Button Bindings
+      document.getElementById('explore-btn').addEventListener('click', () => goToScene(1));
+      document.getElementById('brand-home-btn').addEventListener('click', () => goToScene(0));
+
+      navDotBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = parseInt(btn.getAttribute('data-scene'), 10);
+          goToScene(target);
+        });
+      });
+
+      // Contact Form Submission Feedback
+      const contactForm = document.getElementById('kora-contact-form');
+      const sendBtnText = document.getElementById('send-btn-text');
+      const formFeedback = document.getElementById('form-feedback');
+
+      contactForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendBtnText.textContent = 'Sent ✓';
+        formFeedback.style.opacity = '1';
+        setTimeout(() => {
+          contactForm.reset();
+          sendBtnText.textContent = 'Send message';
+        }, 3200);
+      });
+
+      // Responsive Resize Handler
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        if (state.currentScene === 3) {
+          mascotRoot.position.x = window.innerWidth < 768 ? 0 : 2.35;
+          mascotRoot.position.y = window.innerWidth < 768 ? -1.1 : 0.15;
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // 11. MAIN 60FPS RENDER & ANIMATION LOOP
+      // -----------------------------------------------------------------------
+      function updateOrganicBlobVertices(time, morphFactor) {
+        const pos = bodyGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const ix = i * 3;
+          const ox = bodyOrigPositions[ix];
+          const oy = bodyOrigPositions[ix + 1];
+          const oz = bodyOrigPositions[ix + 2];
+
+          if (morphFactor <= 0.001) {
+            pos.setXYZ(i, ox, oy, oz);
+          } else {
+            // Smooth multi-frequency organic displacement + pointer proximity wobble
+            const pointerInfluence = 1.0 + (Math.abs(state.mouse.x) + Math.abs(state.mouse.y)) * 0.35;
+            const wave1 = Math.sin(ox * 2.2 + time * 1.9) * Math.cos(oy * 2.1 + time * 1.6);
+            const wave2 = Math.sin(oz * 2.6 - time * 2.2) * 0.5;
+            const disp = (wave1 + wave2) * 0.24 * morphFactor * pointerInfluence;
+
+            // Morph silhouette from flat-bottomed dome toward rounded fluid sphere-blob
+            const targetSphereY = oy * 0.85 + 0.1;
+            const bx = ox * (1 + disp);
+            const by = THREE.MathUtils.lerp(oy, targetSphereY, morphFactor) * (1 + disp);
+            const bz = oz * (1 + disp);
+            pos.setXYZ(i, bx, by, bz);
+          }
+        }
+        pos.needsUpdate = true;
+        if (morphFactor > 0.001) {
+          bodyGeo.computeVertexNormals();
+        }
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = state.clock.getElapsedTime();
+
+        // Smooth mouse damping
+        state.mouse.lerp(state.targetMouse, 0.065);
+
+        // Subtle camera parallax
+        camera.position.x = state.mouse.x * 0.55;
+        camera.position.y = 0.35 + state.mouse.y * 0.35;
+        camera.lookAt(0, 0, 0);
+
+        // Mascot idle levitation & pointer tracking
+        const hoverBob = Math.sin(elapsed * 2.1) * 0.09;
+        mascotRoot.position.y += (hoverBob - (mascotRoot.userData.lastBob || 0));
+        mascotRoot.userData.lastBob = hoverBob;
+
+        mascotRoot.rotation.y = state.mouse.x * 0.38 + Math.sin(elapsed * 0.9) * 0.06;
+        mascotRoot.rotation.x = -state.mouse.y * 0.22 + Math.cos(elapsed * 1.1) * 0.04;
+        mascotRoot.rotation.z = -state.mouse.x * 0.08;
+
+        // Subtle foot & ear spring micro-motion
+        footLeft.position.y = -1.18 + Math.sin(elapsed * 2.1 - 0.5) * 0.035;
+        footRight.position.y = -1.18 + Math.sin(elapsed * 2.1 - 0.9) * 0.035;
+        earLeft.rotation.z = 0.24 + Math.sin(elapsed * 1.8) * 0.035;
+        earRight.rotation.z = -0.34 - Math.sin(elapsed * 1.8 + 0.4) * 0.035;
+
+        // Scene 4 Soap-Bubble Vertex Displacement
+        updateOrganicBlobVertices(elapsed, state.blobMorphFactor);
+
+        // Scene 1 Prop Animations
+        if (scene1Group.visible) {
+          letterK.position.y = 0.85 + Math.sin(elapsed * 1.3) * 0.12;
+          letterO.position.y = 1.15 + Math.cos(elapsed * 1.1) * 0.14;
+          letterR.position.y = 0.55 + Math.sin(elapsed * 1.2 + 1) * 0.12;
+          letterA.position.y = 0.15 + Math.cos(elapsed * 1.4 + 2) * 0.14;
+
+          pastelSphere.position.y = -1.45 + Math.sin(elapsed * 1.5) * 0.08;
+          darkTorus.rotation.x = elapsed * 0.6;
+          darkTorus.rotation.y = elapsed * 0.8;
+          darkCube1.rotation.x = 0.5 + elapsed * 0.35;
+          darkCube1.rotation.y = 0.7 + elapsed * 0.45;
+          darkCube2.rotation.z = elapsed * 0.9;
+        }
+
+        // Scene 2 Prismatic Gem Rotations
+        if (scene2Group.visible) {
+          leftPrismGem.rotation.x = elapsed * 0.35;
+          leftPrismGem.rotation.y = elapsed * 0.5;
+          rightGlassKnot.rotation.x = elapsed * 0.28;
+          rightGlassKnot.rotation.y = -elapsed * 0.42;
+          bottomRightPrism.rotation.y = elapsed * 0.65;
+          bottomRightPrism.rotation.z = elapsed * 0.35;
+          greenAccentShard.position.y = 0.95 + Math.sin(elapsed * 2.4) * 0.15;
+        }
+
+        // Scene 3 Dark Neon Gallery Animations
+        if (scene3Group.visible) {
+          ribbonTex.offset.x = elapsed * 0.06;
+          neonDiamondGroup.rotation.z = Math.sin(elapsed * 0.8) * 0.12;
+          barLeft.position.y = 1.15 + Math.sin(elapsed * 1.6) * 0.08;
+          barRight.position.y = 0.85 + Math.cos(elapsed * 1.5) * 0.08;
+
+          miniNeonShapes.forEach((m, idx) => {
+            m.rotation.z = elapsed * (idx % 2 === 0 ? 0.7 : -0.7);
+          });
+
+          interactiveSlabs.forEach((slab) => {
+            const isHovered = state.hoveredCard === slab;
+            const targetY = slab.userData.baseY + (isHovered ? 0.16 : 0);
+            slab.position.y = THREE.MathUtils.lerp(slab.position.y, targetY, 0.12);
+            slab.material.emissiveIntensity = THREE.MathUtils.lerp(
+              slab.material.emissiveIntensity,
+              isHovered ? 0.85 : 0.25,
+              0.12
+            );
+          });
+        }
+
+        // Burst shards idle spin
+        burstShards.forEach(s => {
+          s.rotation.x += s.userData.rotSpeed;
+          s.rotation.y += s.userData.rotSpeed;
+        });
+
+        renderer.render(scene, camera);
+      }
+
+      // Start on window load with initial intro shard burst
+      window.addEventListener('load', () => {
+        playShardBurst();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
